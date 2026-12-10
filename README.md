@@ -35,6 +35,7 @@ An elegant, interactive, and robust terminal installation assistant designed to 
 | **Aider** | `aider` | High-fidelity terminal pair-programming coder | Curl installation script |
 | **Open Interpreter**| `interpreter`| Conversational CLI for running local machine code | `pipx` / `pip3` |
 | **Herdr Core** | `hc` | Persistent terminals for coding agents, local or on SSH machines | `curl` native script (checksum-verified) |
+| **CodeGraph** | `codegraph` | Code knowledge graph for agents; registers its MCP server in Claude Code | `npm` (user prefix `~/.npm-global`, requires npm) |
 | **Gentle-Pi** | `pi` | Gentle-AI harness (SDD, memory & curated skills) for the Pi agent | `pi install` package (requires Pi) |
 | **Pi Extensions** | `—` | Restores every Pi extension captured in `configs/pi/extensions.json` (claude-auth, claude-bridge, engram, web-access, mcp-adapter, …) | `pi install` per package (requires Pi) |
 | **Dotfiles** | `—` | Clone & symlink the nahuel893/dotfiles rice (sway, kitty, ghostty, themes) | `git clone` + repo `install.sh` |
@@ -72,7 +73,7 @@ To install the **default recommended agents** (Claude Code, agy, OpenCode, Gentl
 ./install.sh --yes
 ```
 
-To install **all available tools** (including Aider, Open Interpreter, Herdr Core, Gentle-Pi, and the dotfiles):
+To install **all available tools** (including Aider, Open Interpreter, Herdr Core, CodeGraph, Gentle-Pi, and the dotfiles):
 
 ```bash
 ./install.sh --all
@@ -199,6 +200,13 @@ Installs `herdr-core` into `~/.local/bin`, plus an `hc` symlink when no `hc` exi
 ./install.sh --herdr
 hc run --bg claude        # Claude Code in a terminal that stays alive
 hc machine add <ssh-host> # attach a server reached over SSH
+```
+
+### 13. CodeGraph
+Installs `@colbymchenry/codegraph` with npm into `~/.npm-global` (no sudo; the dotfiles `.zshrc` puts `~/.npm-global/bin` on PATH), then registers its MCP server for Claude Code in `~/.claude.json`. It runs `codegraph install` with `--no-permissions`, so `~/.claude/settings.json` is not touched: the `mcp__codegraph__*` allow rule and the `codegraph prompt-hook` hook are versioned in the dotfiles. Requires `npm` (`sudo apt install -y nodejs npm`).
+```bash
+./install.sh --codegraph
+codegraph init ~/projects/my-app   # index a project once
 ```
 
 ---
