@@ -34,6 +34,7 @@ An elegant, interactive, and robust terminal installation assistant designed to 
 | **Pi Coding Agent** | `pi` | Minimalist open-source CLI coding agent | Curl installation script |
 | **Aider** | `aider` | High-fidelity terminal pair-programming coder | Curl installation script |
 | **Open Interpreter**| `interpreter`| Conversational CLI for running local machine code | `pipx` / `pip3` |
+| **Herdr Core** | `hc` | Persistent terminals for coding agents, local or on SSH machines | `curl` native script (checksum-verified) |
 | **Gentle-Pi** | `pi` | Gentle-AI harness (SDD, memory & curated skills) for the Pi agent | `pi install` package (requires Pi) |
 | **Pi Extensions** | `—` | Restores every Pi extension captured in `configs/pi/extensions.json` (claude-auth, claude-bridge, engram, web-access, mcp-adapter, …) | `pi install` per package (requires Pi) |
 | **Dotfiles** | `—` | Clone & symlink the nahuel893/dotfiles rice (sway, kitty, ghostty, themes) | `git clone` + repo `install.sh` |
@@ -71,7 +72,7 @@ To install the **default recommended agents** (Claude Code, agy, OpenCode, Gentl
 ./install.sh --yes
 ```
 
-To install **all available tools** (including Aider, Open Interpreter, Gentle-Pi, and the dotfiles):
+To install **all available tools** (including Aider, Open Interpreter, Herdr Core, Gentle-Pi, and the dotfiles):
 
 ```bash
 ./install.sh --all
@@ -190,6 +191,14 @@ Clones **nahuel893/dotfiles** to `~/dotfiles` (or pulls if it already exists) an
 ./install.sh --dotfiles
 # re-link anytime:
 bash ~/dotfiles/install.sh
+```
+
+### 12. Herdr Core
+Installs `herdr-core` into `~/.local/bin`, plus an `hc` symlink when no `hc` exists yet. Re-running it updates an existing install without killing running terminals.
+```bash
+./install.sh --herdr
+hc run --bg claude        # Claude Code in a terminal that stays alive
+hc machine add <ssh-host> # attach a server reached over SSH
 ```
 
 ---
