@@ -51,6 +51,7 @@ CHOSEN_PI=true
 CHOSEN_AIDER=false
 CHOSEN_INTERPRETER=false
 CHOSEN_HERDR=false
+CHOSEN_CODEGRAPH=false
 CHOSEN_GENTLE_PI=false
 CHOSEN_DOTFILES=false
 CHOSEN_PI_EXTENSIONS=false
@@ -161,6 +162,7 @@ show_help() {
     echo -e "  --aider            Select Aider for installation"
     echo -e "  --interpreter      Select Open Interpreter for installation"
     echo -e "  --herdr            Select Herdr Core (hc, persistent terminals for agents) for installation"
+    echo -e "  --codegraph        Select CodeGraph (code knowledge graph + Claude Code MCP server) for installation"
     echo -e "  --gentle-pi        Select Gentle-Pi (Gentle-AI harness for the Pi agent) for installation"
     echo -e "  --pi-extensions    Restore every Pi extension listed in configs/pi/extensions.json"
     echo -e "  --dotfiles         Clone and symlink the nahuel893/dotfiles rice (runs its install.sh)"
@@ -176,7 +178,7 @@ parse_args() {
         # Check if only dry-run is specified
         local has_selection_flag=false
         for arg in "$@"; do
-            if [[ "$arg" =~ ^--(claude|agy|opencode|gentle-ai|qwen|pi|aider|interpreter|herdr|gentle-pi|pi-extensions|dotfiles)$ ]] || [ "$arg" = "-a" ] || [ "$arg" = "--all" ] || [ "$arg" = "-y" ] || [ "$arg" = "--yes" ]; then
+            if [[ "$arg" =~ ^--(claude|agy|opencode|gentle-ai|qwen|pi|aider|interpreter|herdr|codegraph|gentle-pi|pi-extensions|dotfiles)$ ]] || [ "$arg" = "-a" ] || [ "$arg" = "--all" ] || [ "$arg" = "-y" ] || [ "$arg" = "--yes" ]; then
                 has_selection_flag=true
                 break
             fi
@@ -192,6 +194,7 @@ parse_args() {
             CHOSEN_AIDER=false
             CHOSEN_INTERPRETER=false
             CHOSEN_HERDR=false
+            CHOSEN_CODEGRAPH=false
             CHOSEN_GENTLE_PI=false
             CHOSEN_DOTFILES=false
             CHOSEN_PI_EXTENSIONS=false
@@ -222,6 +225,7 @@ parse_args() {
                 CHOSEN_AIDER=true
                 CHOSEN_INTERPRETER=true
                 CHOSEN_HERDR=true
+                CHOSEN_CODEGRAPH=true
                 CHOSEN_GENTLE_PI=true
                 CHOSEN_DOTFILES=true
                 CHOSEN_PI_EXTENSIONS=true
@@ -270,6 +274,11 @@ parse_args() {
             --herdr)
                 NON_INTERACTIVE=true
                 CHOSEN_HERDR=true
+                shift
+                ;;
+            --codegraph)
+                NON_INTERACTIVE=true
+                CHOSEN_CODEGRAPH=true
                 shift
                 ;;
             --gentle-pi)
@@ -358,12 +367,12 @@ interactive_menu() {
     local -a keys=(
         CHOSEN_CLAUDE CHOSEN_AGY CHOSEN_OPENCODE CHOSEN_GENTLE_AI CHOSEN_QWEN
         CHOSEN_PI CHOSEN_GENTLE_PI CHOSEN_PI_EXTENSIONS CHOSEN_AIDER CHOSEN_INTERPRETER
-        CHOSEN_HERDR CHOSEN_DOTFILES
+        CHOSEN_HERDR CHOSEN_CODEGRAPH CHOSEN_DOTFILES
     )
     local -a labels=(
         "Claude Code" "Antigravity CLI (agy)" "OpenCode" "Gentle-AI" "Qwen Code"
         "Pi Coding Agent" "Gentle-Pi" "Pi Extensions" "Aider" "Open Interpreter"
-        "Herdr Core" "Dotfiles"
+        "Herdr Core" "CodeGraph" "Dotfiles"
     )
     local -a descs=(
         "Anthropic's official terminal agent"
@@ -377,6 +386,7 @@ interactive_menu() {
         "Coding pair programmer - requires pipx"
         "Local code runner - requires pipx"
         "Persistent terminals for agents (hc), local or over SSH"
+        "Code knowledge graph + Claude Code MCP server - requires npm"
         "Clone & symlink nahuel893/dotfiles (backs up existing configs)"
     )
     local -a defaults=(CHOSEN_CLAUDE CHOSEN_AGY CHOSEN_OPENCODE CHOSEN_GENTLE_AI CHOSEN_QWEN CHOSEN_PI)
@@ -522,6 +532,23 @@ install_herdr() {
     # Canonical: curl -fsSL https://releases.herdr.dev/core/install.sh | sh
     # Installs ~/.local/bin/herdr-core (+ an `hc` symlink), verifying the release checksum.
     run_with_spinner "Downloading and executing Herdr Core installer" sh -c "curl -fsSL https://releases.herdr.dev/core/install.sh | sh"
+}
+
+install_codegraph() {
+    log_step "Installing CodeGraph..."
+    hash -r
+    if [ "$DRY_RUN" = false ] && ! command -v npm &>/dev/null; then
+        log_error "CodeGraph needs npm, but 'npm' was not found in PATH."
+        log_info "On Debian/Ubuntu: sudo apt install -y nodejs npm"
+        return 1
+    fi
+    # User-level prefix: no sudo, and the dotfiles .zshrc already puts ~/.npm-global/bin on PATH.
+    run_with_spinner "Installing CodeGraph (npm: @colbymchenry/codegraph)" \
+        npm install -g --prefix "$HOME/.npm-global" @colbymchenry/codegraph || return 1
+    # Registers the MCP server in ~/.claude.json only. --no-permissions leaves
+    # ~/.claude/settings.json alone: its allow rule and prompt hook are versioned in the dotfiles.
+    run_with_spinner "Registering the CodeGraph MCP server in Claude Code" \
+        "$HOME/.npm-global/bin/codegraph" install --target claude --location global --yes --no-permissions
 }
 
 install_gentle_pi() {
@@ -697,6 +724,7 @@ main() {
     [ "$CHOSEN_AIDER" = true ] && log_bullet "Aider Pair Programmer"
     [ "$CHOSEN_INTERPRETER" = true ] && log_bullet "Open Interpreter"
     [ "$CHOSEN_HERDR" = true ] && log_bullet "Herdr Core"
+    [ "$CHOSEN_CODEGRAPH" = true ] && log_bullet "CodeGraph"
     [ "$CHOSEN_DOTFILES" = true ] && log_bullet "Dotfiles (nahuel893/dotfiles)"
     echo ""
 
@@ -798,6 +826,14 @@ main() {
         fi
     fi
 
+    if [ "$CHOSEN_CODEGRAPH" = true ]; then
+        if install_codegraph; then
+            success_installs+=("CodeGraph")
+        else
+            failed_installs+=("CodeGraph")
+        fi
+    fi
+
     if [ "$CHOSEN_DOTFILES" = true ]; then
         if install_dotfiles; then
             success_installs+=("Dotfiles")
@@ -855,6 +891,7 @@ main() {
     local show_gentle_pi_instructions=false
     local show_dotfiles_instructions=false
     local show_herdr_instructions=false
+    local show_codegraph_instructions=false
 
     for item in "${success_installs[@]}"; do
         [ "$item" = "Claude Code" ] && show_claude_instructions=true
@@ -868,6 +905,7 @@ main() {
         [ "$item" = "Gentle-Pi" ] && show_gentle_pi_instructions=true
         [ "$item" = "Dotfiles" ] && show_dotfiles_instructions=true
         [ "$item" = "Herdr Core" ] && show_herdr_instructions=true
+        [ "$item" = "CodeGraph" ] && show_codegraph_instructions=true
     done
 
     # In dry-run mode, simulate all instructions
@@ -883,6 +921,7 @@ main() {
         show_gentle_pi_instructions=$CHOSEN_GENTLE_PI
         show_dotfiles_instructions=$CHOSEN_DOTFILES
         show_herdr_instructions=$CHOSEN_HERDR
+        show_codegraph_instructions=$CHOSEN_CODEGRAPH
     fi
 
     if [ "$show_claude_instructions" = true ]; then
@@ -959,6 +998,13 @@ main() {
         log_bullet "Command: ${CLR_BOLD}hc${CLR_RESET} (also ${CLR_BOLD}herdr-core${CLR_RESET}, in ~/.local/bin)"
         log_bullet "Run an agent in a terminal that stays alive: ${CLR_CYAN}hc run --bg claude${CLR_RESET}"
         log_bullet "Add a server reached over SSH: ${CLR_CYAN}hc machine add <ssh-host>${CLR_RESET}"
+    fi
+
+    if [ "$show_codegraph_instructions" = true ]; then
+        echo -e "\n ${CLR_BOLD}${CLR_PRIMARY}12. CodeGraph${CLR_RESET}"
+        log_bullet "Command: ${CLR_BOLD}codegraph${CLR_RESET} (in ~/.npm-global/bin)"
+        log_bullet "Index a project once: ${CLR_CYAN}codegraph init <project-dir>${CLR_RESET}"
+        log_bullet "Claude Code picks up the MCP server on its next start."
     fi
 
     echo -e "\n${CLR_BOLD}${CLR_MUTED}Thank you for using the AI Agent CLI Installer! Keep exploring! 🚀${CLR_RESET}\n"
