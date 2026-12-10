@@ -36,6 +36,7 @@ An elegant, interactive, and robust terminal installation assistant designed to 
 | **Open Interpreter**| `interpreter`| Conversational CLI for running local machine code | `pipx` / `pip3` |
 | **Herdr Core** | `hc` | Persistent terminals for coding agents, local or on SSH machines | `curl` native script (checksum-verified) |
 | **CodeGraph** | `codegraph` | Code knowledge graph for agents; registers its MCP server in Claude Code | `npm` (user prefix `~/.npm-global`, requires npm) |
+| **GitHub CLI** | `gh` | GitHub from the terminal: PRs, issues, auth for git | Official apt repo / `pacman` / `brew` (uses sudo) |
 | **Gentle-Pi** | `pi` | Gentle-AI harness (SDD, memory & curated skills) for the Pi agent | `pi install` package (requires Pi) |
 | **Pi Extensions** | `—` | Restores every Pi extension captured in `configs/pi/extensions.json` (claude-auth, claude-bridge, engram, web-access, mcp-adapter, …) | `pi install` per package (requires Pi) |
 | **Dotfiles** | `—` | Clone & symlink the nahuel893/dotfiles rice (sway, kitty, ghostty, themes) | `git clone` + repo `install.sh` |
@@ -73,7 +74,7 @@ To install the **default recommended agents** (Claude Code, agy, OpenCode, Gentl
 ./install.sh --yes
 ```
 
-To install **all available tools** (including Aider, Open Interpreter, Herdr Core, CodeGraph, Gentle-Pi, and the dotfiles):
+To install **all available tools** (including Aider, Open Interpreter, Herdr Core, CodeGraph, GitHub CLI, Gentle-Pi, and the dotfiles):
 
 ```bash
 ./install.sh --all
@@ -207,6 +208,14 @@ Installs `@colbymchenry/codegraph` with npm into `~/.npm-global` (no sudo; the d
 ```bash
 ./install.sh --codegraph
 codegraph init ~/projects/my-app   # index a project once
+```
+
+### 14. GitHub CLI
+Installs `gh` with the system package manager: on Debian/Ubuntu it adds the official GitHub CLI apt repository (keyring in `/etc/apt/keyrings`), on Arch/Manjaro it installs `github-cli` with `pacman`, and on macOS it uses `brew`. It asks for your sudo password before starting.
+```bash
+./install.sh --gh
+gh auth login      # works over SSH: enter the one-time code in your browser
+gh auth setup-git  # let git push over HTTPS with your gh login
 ```
 
 ---
