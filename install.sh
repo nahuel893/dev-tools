@@ -52,6 +52,7 @@ CHOSEN_AIDER=false
 CHOSEN_INTERPRETER=false
 CHOSEN_HERDR=false
 CHOSEN_CODEGRAPH=false
+CHOSEN_GH=false
 CHOSEN_GENTLE_PI=false
 CHOSEN_DOTFILES=false
 CHOSEN_PI_EXTENSIONS=false
@@ -163,6 +164,7 @@ show_help() {
     echo -e "  --interpreter      Select Open Interpreter for installation"
     echo -e "  --herdr            Select Herdr Core (hc, persistent terminals for agents) for installation"
     echo -e "  --codegraph        Select CodeGraph (code knowledge graph + Claude Code MCP server) for installation"
+    echo -e "  --gh               Select GitHub CLI (gh) for installation (uses sudo)"
     echo -e "  --gentle-pi        Select Gentle-Pi (Gentle-AI harness for the Pi agent) for installation"
     echo -e "  --pi-extensions    Restore every Pi extension listed in configs/pi/extensions.json"
     echo -e "  --dotfiles         Clone and symlink the nahuel893/dotfiles rice (runs its install.sh)"
@@ -178,7 +180,7 @@ parse_args() {
         # Check if only dry-run is specified
         local has_selection_flag=false
         for arg in "$@"; do
-            if [[ "$arg" =~ ^--(claude|agy|opencode|gentle-ai|qwen|pi|aider|interpreter|herdr|codegraph|gentle-pi|pi-extensions|dotfiles)$ ]] || [ "$arg" = "-a" ] || [ "$arg" = "--all" ] || [ "$arg" = "-y" ] || [ "$arg" = "--yes" ]; then
+            if [[ "$arg" =~ ^--(claude|agy|opencode|gentle-ai|qwen|pi|aider|interpreter|herdr|codegraph|gh|gentle-pi|pi-extensions|dotfiles)$ ]] || [ "$arg" = "-a" ] || [ "$arg" = "--all" ] || [ "$arg" = "-y" ] || [ "$arg" = "--yes" ]; then
                 has_selection_flag=true
                 break
             fi
@@ -195,6 +197,7 @@ parse_args() {
             CHOSEN_INTERPRETER=false
             CHOSEN_HERDR=false
             CHOSEN_CODEGRAPH=false
+            CHOSEN_GH=false
             CHOSEN_GENTLE_PI=false
             CHOSEN_DOTFILES=false
             CHOSEN_PI_EXTENSIONS=false
@@ -226,6 +229,7 @@ parse_args() {
                 CHOSEN_INTERPRETER=true
                 CHOSEN_HERDR=true
                 CHOSEN_CODEGRAPH=true
+                CHOSEN_GH=true
                 CHOSEN_GENTLE_PI=true
                 CHOSEN_DOTFILES=true
                 CHOSEN_PI_EXTENSIONS=true
@@ -279,6 +283,11 @@ parse_args() {
             --codegraph)
                 NON_INTERACTIVE=true
                 CHOSEN_CODEGRAPH=true
+                shift
+                ;;
+            --gh)
+                NON_INTERACTIVE=true
+                CHOSEN_GH=true
                 shift
                 ;;
             --gentle-pi)
@@ -367,12 +376,12 @@ interactive_menu() {
     local -a keys=(
         CHOSEN_CLAUDE CHOSEN_AGY CHOSEN_OPENCODE CHOSEN_GENTLE_AI CHOSEN_QWEN
         CHOSEN_PI CHOSEN_GENTLE_PI CHOSEN_PI_EXTENSIONS CHOSEN_AIDER CHOSEN_INTERPRETER
-        CHOSEN_HERDR CHOSEN_CODEGRAPH CHOSEN_DOTFILES
+        CHOSEN_HERDR CHOSEN_CODEGRAPH CHOSEN_GH CHOSEN_DOTFILES
     )
     local -a labels=(
         "Claude Code" "Antigravity CLI (agy)" "OpenCode" "Gentle-AI" "Qwen Code"
         "Pi Coding Agent" "Gentle-Pi" "Pi Extensions" "Aider" "Open Interpreter"
-        "Herdr Core" "CodeGraph" "Dotfiles"
+        "Herdr Core" "CodeGraph" "GitHub CLI" "Dotfiles"
     )
     local -a descs=(
         "Anthropic's official terminal agent"
@@ -387,6 +396,7 @@ interactive_menu() {
         "Local code runner - requires pipx"
         "Persistent terminals for agents (hc), local or over SSH"
         "Code knowledge graph + Claude Code MCP server - requires npm"
+        "GitHub from the terminal (gh) - apt, pacman or brew; uses sudo"
         "Clone & symlink nahuel893/dotfiles (backs up existing configs)"
     )
     local -a defaults=(CHOSEN_CLAUDE CHOSEN_AGY CHOSEN_OPENCODE CHOSEN_GENTLE_AI CHOSEN_QWEN CHOSEN_PI)
@@ -549,6 +559,35 @@ install_codegraph() {
     # ~/.claude/settings.json alone: its allow rule and prompt hook are versioned in the dotfiles.
     run_with_spinner "Registering the CodeGraph MCP server in Claude Code" \
         "$HOME/.npm-global/bin/codegraph" install --target claude --location global --yes --no-permissions
+}
+
+install_gh() {
+    log_step "Installing GitHub CLI (gh)..."
+    local script
+    if command -v apt-get &>/dev/null; then
+        # Official GitHub CLI apt repository (docs/install_linux.md in cli/cli), using curl instead of wget.
+        script='sudo mkdir -p -m 755 /etc/apt/keyrings \
+            && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg >/dev/null \
+            && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+            && sudo mkdir -p -m 755 /etc/apt/sources.list.d \
+            && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null \
+            && sudo apt-get update \
+            && sudo apt-get install -y gh'
+    elif command -v pacman &>/dev/null; then
+        script='sudo pacman -S --needed --noconfirm github-cli'
+    elif command -v brew &>/dev/null; then
+        script='brew install gh'
+    else
+        log_error "No supported package manager found (apt-get, pacman or brew)."
+        log_info "See https://github.com/cli/cli#installation"
+        return 1
+    fi
+    # Ask for the sudo password up front: the spinner hides the command's prompts.
+    if [ "$DRY_RUN" = false ] && [[ "$script" == sudo* ]] && ! sudo -v; then
+        log_error "GitHub CLI needs sudo to install system packages."
+        return 1
+    fi
+    run_with_spinner "Installing GitHub CLI with the system package manager" bash -c "$script"
 }
 
 install_gentle_pi() {
@@ -725,6 +764,7 @@ main() {
     [ "$CHOSEN_INTERPRETER" = true ] && log_bullet "Open Interpreter"
     [ "$CHOSEN_HERDR" = true ] && log_bullet "Herdr Core"
     [ "$CHOSEN_CODEGRAPH" = true ] && log_bullet "CodeGraph"
+    [ "$CHOSEN_GH" = true ] && log_bullet "GitHub CLI (gh)"
     [ "$CHOSEN_DOTFILES" = true ] && log_bullet "Dotfiles (nahuel893/dotfiles)"
     echo ""
 
@@ -834,6 +874,14 @@ main() {
         fi
     fi
 
+    if [ "$CHOSEN_GH" = true ]; then
+        if install_gh; then
+            success_installs+=("GitHub CLI")
+        else
+            failed_installs+=("GitHub CLI")
+        fi
+    fi
+
     if [ "$CHOSEN_DOTFILES" = true ]; then
         if install_dotfiles; then
             success_installs+=("Dotfiles")
@@ -892,6 +940,7 @@ main() {
     local show_dotfiles_instructions=false
     local show_herdr_instructions=false
     local show_codegraph_instructions=false
+    local show_gh_instructions=false
 
     for item in "${success_installs[@]}"; do
         [ "$item" = "Claude Code" ] && show_claude_instructions=true
@@ -906,6 +955,7 @@ main() {
         [ "$item" = "Dotfiles" ] && show_dotfiles_instructions=true
         [ "$item" = "Herdr Core" ] && show_herdr_instructions=true
         [ "$item" = "CodeGraph" ] && show_codegraph_instructions=true
+        [ "$item" = "GitHub CLI" ] && show_gh_instructions=true
     done
 
     # In dry-run mode, simulate all instructions
@@ -922,6 +972,7 @@ main() {
         show_dotfiles_instructions=$CHOSEN_DOTFILES
         show_herdr_instructions=$CHOSEN_HERDR
         show_codegraph_instructions=$CHOSEN_CODEGRAPH
+        show_gh_instructions=$CHOSEN_GH
     fi
 
     if [ "$show_claude_instructions" = true ]; then
@@ -1005,6 +1056,13 @@ main() {
         log_bullet "Command: ${CLR_BOLD}codegraph${CLR_RESET} (in ~/.npm-global/bin)"
         log_bullet "Index a project once: ${CLR_CYAN}codegraph init <project-dir>${CLR_RESET}"
         log_bullet "Claude Code picks up the MCP server on its next start."
+    fi
+
+    if [ "$show_gh_instructions" = true ]; then
+        echo -e "\n ${CLR_BOLD}${CLR_PRIMARY}13. GitHub CLI${CLR_RESET}"
+        log_bullet "Command: ${CLR_BOLD}gh${CLR_RESET}"
+        log_bullet "Log in (works over SSH, uses a one-time code in your browser): ${CLR_CYAN}gh auth login${CLR_RESET}"
+        log_bullet "Let git use it for HTTPS pushes: ${CLR_CYAN}gh auth setup-git${CLR_RESET}"
     fi
 
     echo -e "\n${CLR_BOLD}${CLR_MUTED}Thank you for using the AI Agent CLI Installer! Keep exploring! 🚀${CLR_RESET}\n"
